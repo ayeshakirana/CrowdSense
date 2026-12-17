@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrowdSense - Real-Time Cafe & Campus Occupancy Monitor</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                    },
+                    colors: {
+                        oatmeal: '#F7F5FA',      // Lilac Mist (Latar Belakang Utama)
+                        beige: '#FFFFFF',        // Pure White (Permukaan Kartu & Surface)
+                        sand: '#E6E1F0',         // Soft Lavender Gray Border
+                        skytint: '#EFEBFD',      // Soft Iris Tint (Pill, Badge & Input)
+                        latte: '#6C5CE7',        // Iris / Vibrant Soft Purple (Primary Accent)
+                        caramel: '#E87A90',      // Dusty Rose / Berry Pink (Secondary Accent)
+                        espresso: '#241E38',     // Deep Plum Charcoal (Teks Utama & Dark Surface)
+                        mocha: '#68607D',        // Muted Violet Gray (Teks Sekunder)
+                        sage: {
+                            light: '#E6F4EA',
+                            DEFAULT: '#28A745',
+                            dark: '#1E7E34'
+                        },
+                        mustard: {
+                            light: '#FEF7E0',
+                            DEFAULT: '#F59E0B',
+                            dark: '#B06000'
+                        },
+                        terracotta: {
+                            light: '#FCE8E6',
+                            DEFAULT: '#DC3545',
+                            dark: '#C5221F'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F7F5FA;
+            color: #241E38;
+            overflow-x: hidden;
+        }
+
+        /* Custom Scrollbar Lavender Breeze Aesthetic */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F7F5FA;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D4CCE6;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6C5CE7;
+        }
+
+        /* Pulse animation for Live Indicator */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            80%, 100% { transform: scale(2.2); opacity: 0; }
+        }
+        .live-dot::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: inherit;
+            border-radius: 50%;
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        .card-hover {
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 28px -8px rgba(108, 92, 231, 0.16);
+        }
+
+        /* Hide scrollbar for horizontal filter pills on mobile */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Grid Notebook & Floating Study Decorations */
+        .bg-notebook-grid {
+            background-image: 
+                linear-gradient(to right, rgba(108, 92, 231, 0.065) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(108, 92, 231, 0.065) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+
+        @keyframes float-slow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-9px) rotate(3deg); }
+        }
+        @keyframes float-reverse {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(8px) rotate(-3deg); }
+        }
+        .animate-float-slow {
+            animation: float-slow 5s ease-in-out infinite;
+        }
+        .animate-float-reverse {
+            animation: float-reverse 6s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-latte selection:text-white bg-notebook-grid relative">
+
+    <!-- Decorative Ambient Glow Orbs & Floating Study Icons -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
+        <div class="absolute -top-28 -left-28 w-96 h-96 rounded-full bg-latte/15 blur-3xl"></div>
+        <div class="absolute top-1/3 -right-32 w-96 h-96 rounded-full bg-caramel/15 blur-3xl"></div>
+        <div class="absolute -bottom-32 left-1/4 w-96 h-96 rounded-full bg-[#36196E]/10 blur-3xl"></div>
+
+        <!-- Floating Background Study Icons (Desktop / Wide View) -->
+        <div class="hidden xl:flex items-center justify-center w-14 h-14 rounded-2xl bg-white/80 border border-sand shadow-sm text-latte/40 text-2xl absolute top-28 left-8 animate-float-slow">
+            <i class="fa-solid fa-laptop-code"></i>
+        </div>
+        <div class="hidden xl:flex items-center justify-center w-12 h-12 rounded-full bg-white/80 border border-sand shadow-sm text-caramel/50 text-xl absolute top-72 left-12 animate-float-reverse">
+            <i class="fa-solid fa-wifi"></i>
+        </div>
+        <div class="hidden xl:flex items-center justify-center w-14 h-14 rounded-2xl bg-white/80 border border-sand shadow-sm text-latte/40 text-2xl absolute top-40 right-8 animate-float-reverse">
+            <i class="fa-solid fa-book-bookmark"></i>
+        </div>
+        <div class="hidden xl:flex items-center justify-center w-12 h-12 rounded-full bg-white/80 border border-sand shadow-sm text-mustard/60 text-xl absolute bottom-32 right-10 animate-float-slow">
+            <i class="fa-solid fa-lightbulb"></i>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container (Pengganti alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-oatmeal/90 backdrop-blur-md border-b border-sand">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3">
+                <svg class="w-11 h-11 shrink-0" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo CrowdSense">
+                    <!-- Outer Signal Waves -->
+                    <path d="M12 48C17 29 30 15 47 9" stroke="#9B8EC4" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M22 52C26 37 36 26 50 21" stroke="#36196E" stroke-width="5.5" stroke-linecap="round"/>
+                    <path d="M108 48C103 29 90 15 73 9" stroke="#9B8EC4" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M98 52C94 37 84 26 70 21" stroke="#36196E" stroke-width="5.5" stroke-linecap="round"/>
+                    <!-- Location Pin Body -->
+                    <path d="M60 28C41.2223 28 26 43.2223 26 62C26 83.5 60 112 60 112C60 112 94 83.5 94 62C94 43.2223 78.7777 28 60 28Z" fill="#36196E"/>
+                    <!-- Inner Light Circle -->
+                    <circle cx="60" cy="61" r="23" fill="#F2EFF9"/>
+                    <!-- Three Crowd Status Dots -->
+                    <circle cx="60" cy="51" r="6.2" fill="#E39D21"/>
+                    <circle cx="49" cy="68" r="6.2" fill="#239649"/>
+                    <circle cx="71" cy="68" r="6.2" fill="#D44333"/>
+                </svg>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none">
+                            <span class="text-[#1A1A1A]">Crowd</span><span class="text-[#36196E]">Sense</span>
+                        </h1>
+                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sage-light text-sage-dark border border-sage/30">
+                            <span class="relative w-2 h-2 rounded-full bg-sage live-dot"></span>
+                            LIVE
+                        </span>
+                    </div>
+                    <p class="text-xs text-mocha mt-0.5 hidden sm:block">Check crowd levels before heading out to study</p>
+                </div>
+            </div>
+
+            <!-- User Location Switcher & Live Controls -->
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                <!-- Location Selector -->
+                <div class="flex items-center bg-beige border border-sand rounded-2xl p-1 shadow-sm">
+                    <span class="pl-2.5 pr-1.5 text-latte text-xs font-semibold flex items-center gap-1">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <span class="hidden md:inline">Your Location:</span>
+                    </span>
+                    <select id="user-location-select" onchange="changeUserLocation(this.value)" class="bg-transparent text-xs sm:text-sm font-bold text-espresso pr-2 py-1 focus:outline-none cursor-pointer">
+                        <option value="jatinangor">Jatinangor (Unpad Campus)</option>
+                        <option value="bandung">Bandung</option>
+                    </select>
+                </div>
+
+                <!-- Report Crowd Button -->
+                <button onclick="openReportModal()" class="px-3.5 py-2 rounded-2xl bg-caramel hover:bg-[#D9687F] text-white text-xs sm:text-sm font-semibold transition flex items-center gap-2 shadow-sm cursor-pointer">
+                    <i class="fa-solid fa-bullhorn text-white"></i>
+                    <span>Report Status</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 relative z-10">
+
+        <!-- Hero & AI Smart Recommendation Banner -->
+        <section class="bg-gradient-to-br from-white via-[#F1ECFC] to-[#FCEBF0] border border-sand rounded-3xl p-5 sm:p-7 shadow-sm relative overflow-hidden">
+            <!-- Decorative Geometric Shapes & Floating Study Illustrations inside Hero -->
+            <div class="pointer-events-none absolute -right-10 -top-10 w-56 h-56 rounded-full border-[20px] border-latte/10" aria-hidden="true"></div>
+            <div class="pointer-events-none absolute right-24 -bottom-16 w-40 h-40 rounded-full border-[14px] border-caramel/10" aria-hidden="true"></div>
+            <div class="pointer-events-none absolute left-1/3 -top-12 w-36 h-36 rounded-full bg-latte/10 blur-2xl" aria-hidden="true"></div>
+
+            <!-- Decorative Study Doodles SVG (Top Right & Bottom Center-Right) -->
+            <svg class="pointer-events-none hidden sm:block absolute right-5 top-3 w-28 h-28 text-latte/25 animate-float-slow" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <!-- Open Book & Sparkles Illustration -->
+                <path d="M22 36C34 32 48 34 60 42C72 34 86 32 98 36V86C86 82 72 84 60 92C48 84 34 82 22 86V36Z" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>
+                <path d="M60 42V92" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                <path d="M33 50H49M33 62H49M71 50H87M71 62H87" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M96 14L99 22L107 25L99 28L96 36L93 28L85 25L93 22L96 14Z" fill="#E87A90" fill-opacity="0.55"/>
+                <path d="M20 16L22 21L27 23L22 25L20 30L18 25L13 23L18 21L20 16Z" fill="currentColor"/>
+            </svg>
+
+            <!-- Floating Mini Sticker Pill in Hero -->
+            <div class="pointer-events-none hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white/90 border border-sand shadow-sm text-[11px] font-bold text-espresso absolute right-36 top-6 animate-float-reverse" aria-hidden="true">
+                <span class="w-2 h-2 rounded-full bg-sage"></span>
+                <span>Fast Wi-Fi • Plenty of Outlets</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
+                <div class="lg:col-span-7 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-sand text-xs font-semibold text-latte shadow-2xs">
+                            <i class="fa-solid fa-wand-magic-sparkles text-caramel"></i>
+                            <span>Real-Time Crowd Sensors & Student Reports</span>
+                        </div>
+                        <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-skytint/90 border border-latte/20 text-[11px] font-bold text-[#36196E]">
+                            <i class="fa-solid fa-graduation-cap text-latte"></i> Unpad Campus Edition
+                        </span>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-espresso leading-tight">
+                        Hi Ayesha, Ready to Study or WFC?
+                    </h2>
+                    <p class="text-sm sm:text-base text-mocha max-w-2xl leading-relaxed">
+                        Monitor real-time <strong>Indoor (AC)</strong> & <strong>Outdoor</strong> seat availability, power outlets, and Wi-Fi speeds around <span id="hero-area-label" class="font-bold text-espresso underline decoration-latte decoration-2">Jatinangor</span>.
+                    </p>
+
+                    <!-- Quick AI WFC Assistant Buttons -->
+                    <div class="pt-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-mocha mb-2 flex items-center gap-1.5">
+                            <i class="fa-solid fa-robot text-latte"></i> CrowdSense Smart Recommendation Assistant (Pick your vibe):
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="runAiRecommendation('serius')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-skytint text-espresso border border-sand text-xs font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                                <span>🔌</span> Deep focus & plenty of outlets
+                            </button>
+                            <button onclick="runAiRecommendation('meeting')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-skytint text-espresso border border-sand text-xs font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                                <span>❄️</span> Cool indoor AC & quiet for meetings
+                            </button>
+                            <button onclick="runAiRecommendation('hemat')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-skytint text-espresso border border-sand text-xs font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                                <span>📚</span> Free / budget-friendly student spots
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Side: Live Sensor Control & Summary Stats -->
+                <div class="lg:col-span-5 bg-white/95 backdrop-blur-sm border border-sand rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-sand pb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-espresso">Sensor & IoT Monitor</h3>
+                            <p class="text-xs text-mocha" id="last-sync-text">Auto-sync active</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button id="auto-live-toggle" onclick="toggleAutoLive()" class="px-3 py-1.5 rounded-xl bg-sage-light text-sage-dark border border-sage/30 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer" title="Toggle automatic live seat simulation">
+                                <i class="fa-solid fa-satellite-dish"></i>
+                                <span id="auto-live-label">Auto-Live: ON</span>
+                            </button>
+                            <button onclick="simulateLiveTick(true)" class="p-2 rounded-xl bg-skytint hover:bg-sand text-latte border border-sand transition cursor-pointer" title="Refresh sensor data now">
+                                <i class="fa-solid fa-rotate"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mini KPI Summary -->
+                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="bg-sage-light/70 border border-sage/20 rounded-xl p-2.5">
+                            <div id="stat-sepi" class="text-xl font-extrabold text-sage-dark">0</div>
+                            <div class="text-[11px] font-semibold text-sage-dark">Quiet Spots</div>
+                        </div>
+                        <div class="bg-mustard-light/80 border border-mustard/20 rounded-xl p-2.5">
+                            <div id="stat-sedang" class="text-xl font-extrabold text-mustard-dark">0</div>
+                            <div class="text-[11px] font-semibold text-mustard-dark">Moderate</div>
+                        </div>
+                        <div class="bg-terracotta-light/80 border border-terracotta/20 rounded-xl p-2.5">
+                            <div id="stat-penuh" class="text-xl font-extrabold text-terracotta-dark">0</div>
+                            <div class="text-[11px] font-semibold text-terracotta-dark">Full / Crowded</div>
+                        </div>
+                    </div>
+
+                    <!-- AI Recommendation Result Box (Hidden by default until clicked) -->
+                    <div id="ai-result-box" class="hidden bg-espresso text-white rounded-xl p-3.5 text-xs space-y-2 transition-all">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-caramel flex items-center gap-1.5">
+                                <i class="fa-solid fa-sparkles"></i> Top Recommendation Right Now:
+                            </span>
+                            <button onclick="document.getElementById('ai-result-box').classList.add('hidden')" class="text-sand hover:text-white">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <p id="ai-result-text" class="leading-relaxed text-white/95"></p>
+                        <button id="ai-result-btn" class="w-full py-1.5 rounded-lg bg-latte hover:bg-[#5A4AD1] text-white font-bold text-center transition cursor-pointer">
+                            View Details & Available Seats
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Search, Category Tabs & Facility Filters -->
+        <section class="space-y-3">
+            <div class="flex flex-col md:flex-row gap-3 justify-between">
+                <!-- Search Input -->
+                <div class="relative flex-grow max-w-md">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-mocha text-sm"></i>
+                    <input type="text" id="search-input" oninput="renderSpots()" placeholder="Search cafes, Kandaga, Student Center, or area..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-sand text-sm text-espresso placeholder-mocha/70 focus:outline-none focus:ring-2 focus:ring-latte focus:bg-white transition shadow-sm">
+                </div>
+
+                <!-- Sort & Quick Facility Toggles -->
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0">
+                    <select id="sort-select" onchange="renderSpots()" class="px-3.5 py-2.5 rounded-2xl bg-white border border-sand text-xs sm:text-sm font-semibold text-espresso focus:outline-none cursor-pointer shadow-sm">
+                        <option value="distance">Sort: Nearest</option>
+                        <option value="emptiest">Sort: Quietest (%)</option>
+                        <option value="seats">Sort: Most Free Seats</option>
+                    </select>
+
+                    <button id="filter-available" onclick="toggleFilter('onlyAvailable')" class="filter-chip px-3.5 py-2.5 rounded-2xl bg-white border border-sand text-xs font-semibold text-mocha hover:bg-skytint whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer shadow-sm">
+                        <i class="fa-solid fa-chair text-sage"></i> Available Only
+                    </button>
+
+                    <button id="filter-plugs" onclick="toggleFilter('manyPlugs')" class="filter-chip px-3.5 py-2.5 rounded-2xl bg-white border border-sand text-xs font-semibold text-mocha hover:bg-skytint whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer shadow-sm">
+                        <i class="fa-solid fa-plug text-latte"></i> Plenty of Outlets
+                    </button>
+
+                    <button id="filter-ac" onclick="toggleFilter('hasAC')" class="filter-chip px-3.5 py-2.5 rounded-2xl bg-white border border-sand text-xs font-semibold text-mocha hover:bg-skytint whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer shadow-sm">
+                        <i class="fa-solid fa-snowflake text-sky-500"></i> Indoor AC
+                    </button>
+                </div>
+            </div>
+
+            <!-- Category Pills -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+                <button onclick="setCategory('all')" data-cat="all" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-latte text-white shadow-sm transition whitespace-nowrap cursor-pointer">
+                    All Places
+                </button>
+                <button onclick="setCategory('kafe')" data-cat="kafe" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white text-mocha border border-sand hover:bg-skytint transition whitespace-nowrap cursor-pointer">
+                    ☕ Cafes & Coffee Shops
+                </button>
+                <button onclick="setCategory('perpustakaan')" data-cat="perpustakaan" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white text-mocha border border-sand hover:bg-skytint transition whitespace-nowrap cursor-pointer">
+                    📚 Libraries
+                </button>
+                <button onclick="setCategory('kampus')" data-cat="kampus" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white text-mocha border border-sand hover:bg-skytint transition whitespace-nowrap cursor-pointer">
+                    🎓 Unpad Campus Study Spaces
+                </button>
+            </div>
+        </section>
+
+        <!-- Spots Grid -->
+        <section>
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-latte inline-block"></span>
+                    <p class="text-xs sm:text-sm text-mocha font-medium">
+                        Showing <span id="visible-count" class="font-bold text-espresso">0</span> WFC & study locations
+                    </p>
+                </div>
+                <span class="text-xs text-mocha/80 hidden sm:inline">
+                    <i class="fa-regular fa-hand-pointer mr-1 text-latte"></i> Click any card for Indoor/Outdoor seat breakdown & peak hour trends
+                </span>
+            </div>
+
+            <div id="spots-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Cards rendered dynamically via JS -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="hidden text-center py-14 px-4 bg-white border border-sand rounded-3xl shadow-sm">
+                <div class="w-16 h-16 rounded-full bg-skytint text-latte flex items-center justify-center mx-auto mb-3 text-2xl">
+                    <i class="fa-solid fa-book-open-reader"></i>
+                </div>
+                <h3 class="text-lg font-bold text-espresso">Oops, no matching spots found</h3>
+                <p class="text-sm text-mocha mt-1 max-w-md mx-auto">Try resetting your facility filters or changing your search keywords to explore other study locations.</p>
+                <button onclick="resetAllFilters()" class="mt-4 px-5 py-2.5 rounded-2xl bg-latte hover:bg-[#5A4AD1] text-white text-sm font-semibold transition cursor-pointer">
+                    Reset All Filters
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-12 border-t border-sand bg-white py-6">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-mocha">
+            <div class="flex items-center gap-2">
+                <svg class="w-6 h-6 shrink-0" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M12 48C17 29 30 15 47 9" stroke="#9B8EC4" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M22 52C26 37 36 26 50 21" stroke="#36196E" stroke-width="5.5" stroke-linecap="round"/>
+                    <path d="M108 48C103 29 90 15 73 9" stroke="#9B8EC4" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M98 52C94 37 84 26 70 21" stroke="#36196E" stroke-width="5.5" stroke-linecap="round"/>
+                    <path d="M60 28C41.2223 28 26 43.2223 26 62C26 83.5 60 112 60 112C60 112 94 83.5 94 62C94 43.2223 78.7777 28 60 28Z" fill="#36196E"/>
+                    <circle cx="60" cy="61" r="23" fill="#F2EFF9"/>
+                    <circle cx="60" cy="51" r="6.2" fill="#E39D21"/>
+                    <circle cx="49" cy="68" r="6.2" fill="#239649"/>
+                    <circle cx="71" cy="68" r="6.2" fill="#D44333"/>
+                </svg>
+                <span class="font-extrabold text-sm"><span class="text-[#1A1A1A]">Crowd</span><span class="text-[#36196E]">Sense</span></span>
+                <span>— Check crowd levels before heading out to study in Jatinangor & Bandung.</span>
+            </div>
+            <div class="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-right">
+                <span>Real-time simulated data powered by occupancy sensors & Unpad student community reports.</span>
+                <button onclick="openSuggestModal()" class="px-3.5 py-1.5 rounded-xl bg-skytint hover:bg-latte hover:text-white text-latte border border-latte/25 font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <i class="fa-solid fa-store"></i>
+                    <span>Suggest a Spot / Partner</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SUGGEST A SPOT / PARTNER REQUEST MODAL -->
+    <div id="suggest-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-espresso/50 backdrop-blur-sm">
+        <div class="bg-oatmeal border border-sand rounded-3xl max-w-md w-full shadow-2xl p-6 space-y-5 relative">
+            <button onclick="closeSuggestModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-white hover:bg-skytint text-espresso border border-sand flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div>
+                <span class="px-2.5 py-1 rounded-full bg-skytint text-latte text-xs font-bold">Curated Spot & Partnership</span>
+                <h3 class="text-xl font-extrabold text-espresso mt-1.5">Suggest a Study Spot</h3>
+                <p class="text-xs text-mocha mt-1">Recommend a cafe or study space! Our team will verify facilities and initiate partnership before listing.</p>
+            </div>
+
+            <form id="suggest-form" onsubmit="submitSpotSuggestion(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-espresso mb-1">Venue / Cafe Name</label>
+                    <input type="text" id="suggest-name" required placeholder="e.g., Kopi Kenangan Jatinangor / Reading Room..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand text-xs text-espresso focus:outline-none focus:ring-2 focus:ring-latte">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-bold text-espresso mb-1">Area</label>
+                        <select id="suggest-area" class="w-full px-3 py-2.5 rounded-xl bg-white border border-sand text-xs font-semibold text-espresso focus:outline-none focus:ring-2 focus:ring-latte">
+                            <option value="Jatinangor">Jatinangor</option>
+                            <option value="Bandung">Bandung</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-espresso mb-1">Submitter Role</label>
+                        <select id="suggest-role" class="w-full px-3 py-2.5 rounded-xl bg-white border border-sand text-xs font-semibold text-espresso focus:outline-none focus:ring-2 focus:ring-latte">
+                            <option value="Student / Visitor">Student / Visitor</option>
+                            <option value="Cafe Owner / Manager">Cafe Owner / Partner</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-espresso mb-1">Address & Highlighted Facilities</label>
+                    <textarea id="suggest-reason" rows="2" required placeholder="Street address, Wi-Fi speed, power outlets, or Indoor AC info..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-sand text-xs text-espresso focus:outline-none focus:ring-2 focus:ring-latte"></textarea>
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-2xl bg-latte hover:bg-[#5A4AD1] text-white font-bold text-sm shadow-md transition cursor-pointer">
+                    Send Request for Admin Verification
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- DETAIL MODAL (Denah Kursi Indoor/Outdoor, Grafik Jam Ramai, Tombol OTW) -->
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-espresso/50 backdrop-blur-sm">
+        <div class="bg-oatmeal border border-sand rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-5 sm:p-7 space-y-5 relative">
+            <!-- Close Button -->
+            <button onclick="closeDetailModal()" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-white hover:bg-skytint text-espresso border border-sand flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div id="detail-modal-content">
+                <!-- Filled dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- REPORT CROWD MODAL (Crowd-Sourced Check-in) -->
+    <div id="report-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-espresso/50 backdrop-blur-sm">
+        <div class="bg-oatmeal border border-sand rounded-3xl max-w-md w-full shadow-2xl p-6 space-y-5 relative">
+            <button onclick="closeReportModal()" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-white hover:bg-skytint text-espresso border border-sand flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div>
+                <span class="px-2.5 py-1 rounded-full bg-latte/15 text-latte text-xs font-bold">CrowdSense Community Update</span>
+                <h3 class="text-xl font-extrabold text-espresso mt-1.5">Report Venue Status</h3>
+                <p class="text-xs text-mocha mt-1">Help fellow students know the live seat availability right now!</p>
+            </div>
+
+            <form id="report-form" onsubmit="submitCrowdReport(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-espresso mb-1.5">Select Location</label>
+                    <select id="report-spot-select" required class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand text-sm font-semibold text-espresso focus:outline-none focus:ring-2 focus:ring-latte">
+                        <!-- Options populated dynamically -->
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-espresso mb-1.5">Your Seating Area</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="report-area" value="indoor" checked class="peer sr-only">
+                            <div class="p-3 rounded-xl bg-white border border-sand peer-checked:bg-latte peer-checked:text-white peer-checked:border-latte text-center text-xs font-bold transition">
+                                ❄️ Indoor (AC)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="report-area" value="outdoor" class="peer sr-only">
+                            <div class="p-3 rounded-xl bg-white border border-sand peer-checked:bg-latte peer-checked:text-white peer-checked:border-latte text-center text-xs font-bold transition">
+                                🌿 Outdoor / Semi
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-espresso mb-1.5">Current Crowd Level</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="report-status" value="sepi" checked class="peer sr-only">
+                            <div class="p-2.5 rounded-xl bg-sage-light/60 border border-sage/30 peer-checked:bg-sage peer-checked:text-white text-sage-dark text-center text-xs font-bold transition">
+                                Quiet (Spacious)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="report-status" value="sedang" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl bg-mustard-light/70 border border-mustard/30 peer-checked:bg-mustard peer-checked:text-white text-mustard-dark text-center text-xs font-bold transition">
+                                Moderate
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="report-status" value="penuh" class="peer sr-only">
+                            <div class="p-2.5 rounded-xl bg-terracotta-light/70 border border-terracotta/30 peer-checked:bg-terracotta peer-checked:text-white text-terracotta-dark text-center text-xs font-bold transition">
+                                Full
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-espresso mb-1.5">Quick Note (Optional)</label>
+                    <input type="text" id="report-note" placeholder="e.g., Just sat near the corner outlets, ~5 tables left..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sand text-xs text-espresso focus:outline-none focus:ring-2 focus:ring-latte">
+                </div>
+
+                <button type="submit" class="w-full py-3 rounded-2xl bg-latte hover:bg-[#5A4AD1] text-white font-bold text-sm shadow-md transition cursor-pointer">
+                    Submit Report & Update Live Data
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Complete Venue Dataset (Unpad Jatinangor & Dipatiukur Bandung)
+        const spotsData = [
+            {
+                id: 'kandaga-unpad',
+                name: 'Unpad Central Library (Kandaga)',
+                category: 'perpustakaan',
+                area: 'jatinangor',
+                address: 'Jl. Raya Bandung Sumedang KM.21, Unpad Jatinangor Campus',
+                distances: { jatinangor: 0.4, bandung: 24.5 },
+                openHours: '08:00 - 20:00 WIB',
+                priceRange: 'Free (Unpad Student ID)',
+                wifiSpeed: '120 Mbps (Eduroam / Unpad-WiFi)',
+                plugDensity: 'Abundant (Almost Every Desk)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 140, occupied: 48 },
+                outdoor: { total: 45, occupied: 12 },
+                otwCount: 4,
+                lastUpdate: 'Just now (Door Sensor)',
+                recentNote: '2nd floor silent reading room at Kandaga is super spacious, cool AC and plenty of outlets.',
+                hourlyTrend: [15, 35, 65, 80, 75, 60, 45, 35, 25]
+            },
+            {
+                id: 'perpus-feb-unpad',
+                name: 'FEB Unpad Jatinangor Library',
+                category: 'perpustakaan',
+                area: 'jatinangor',
+                address: 'Faculty of Economics and Business, Unpad Jatinangor Campus',
+                distances: { jatinangor: 0.7, bandung: 24.9 },
+                openHours: '08:00 - 17:00 WIB',
+                priceRange: 'Free (Unpad Students)',
+                wifiSpeed: '110 Mbps (Unpad-WiFi)',
+                plugDensity: 'Abundant (Reading Desks & Discussion Corners)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 75, occupied: 29 },
+                outdoor: { total: 20, occupied: 6 },
+                otwCount: 3,
+                lastUpdate: '2 mins ago',
+                recentNote: 'Quiet atmosphere for reading journals or working on accounting assignments, cool AC.',
+                hourlyTrend: [10, 35, 60, 72, 65, 45, 25, 10, 0]
+            },
+            {
+                id: 'student-center-unpad',
+                name: 'Unpad Jatinangor Student Center',
+                category: 'kampus',
+                area: 'jatinangor',
+                address: 'Student Center Area, Unpad Jatinangor Campus',
+                distances: { jatinangor: 0.5, bandung: 24.6 },
+                openHours: '07:30 - 21:00 WIB',
+                priceRange: 'Free',
+                wifiSpeed: '100 Mbps (Unpad-WiFi)',
+                plugDensity: 'Abundant (Co-Working Area & Hallway)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 85, occupied: 38 },
+                outdoor: { total: 60, occupied: 22 },
+                otwCount: 5,
+                lastUpdate: '1 min ago',
+                recentNote: '1st floor co-working zone still has plenty of empty chairs and outlets for club meetings or studying.',
+                hourlyTrend: [15, 40, 68, 78, 72, 60, 45, 30, 15]
+            },
+            {
+                id: 'plumeria-cafe',
+                name: 'Plumeria Cafe & Creative Space',
+                category: 'kafe',
+                area: 'jatinangor',
+                address: 'Jl. Cikuda No.37, Hegarmanah, Jatinangor',
+                distances: { jatinangor: 1.1, bandung: 25.2 },
+                openHours: '09:00 - 23:00 WIB',
+                priceRange: 'IDR 20k - 45k',
+                wifiSpeed: '85 Mbps (Stable)',
+                plugDensity: 'Abundant (Indoor & Gazebo)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 55, occupied: 34 },
+                outdoor: { total: 70, occupied: 28 },
+                otwCount: 6,
+                lastUpdate: '2 mins ago',
+                recentNote: 'Semi-outdoor garden area is super breezy for group discussions, 4 tables left indoors.',
+                hourlyTrend: [10, 25, 45, 60, 75, 85, 80, 70, 50]
+            },
+            {
+                id: 'bale-santika',
+                name: 'Bale Santika & Fikom Unpad Gazebo',
+                category: 'kampus',
+                area: 'jatinangor',
+                address: 'Student Activity Center Area, Unpad Jatinangor',
+                distances: { jatinangor: 0.6, bandung: 24.8 },
+                openHours: '07:00 - 21:00 WIB',
+                priceRange: 'Free',
+                wifiSpeed: '95 Mbps (Unpad-WiFi)',
+                plugDensity: 'Moderate (Pillars & Walkway Corners)',
+                manyPlugs: false,
+                hasAC: false,
+                mushola: true,
+                indoor: { total: 0, occupied: 0 },
+                outdoor: { total: 110, occupied: 42 },
+                otwCount: 3,
+                lastUpdate: '4 mins ago',
+                recentNote: 'Nice breeze, great for casual group work without worrying about making noise.',
+                hourlyTrend: [20, 45, 70, 75, 65, 55, 40, 30, 15]
+            },
+            {
+                id: 'checo-cafe',
+                name: 'Checo Cafe & Resto Jatinangor',
+                category: 'kafe',
+                area: 'jatinangor',
+                address: 'Jl. Raya Jatinangor No.83, Cibeusi',
+                distances: { jatinangor: 0.8, bandung: 23.9 },
+                openHours: '10:00 - 23:30 WIB',
+                priceRange: 'IDR 22k - 50k',
+                wifiSpeed: '75 Mbps',
+                plugDensity: 'Abundant (2nd Floor WFC Zone)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 65, occupied: 59 },
+                outdoor: { total: 40, occupied: 35 },
+                otwCount: 9,
+                lastUpdate: '1 min ago',
+                recentNote: '2nd floor is almost packed with students working on their theses.',
+                hourlyTrend: [15, 30, 55, 75, 85, 92, 95, 88, 60]
+            },
+            {
+                id: 'kopi-tahu-nangor',
+                name: 'Kopi Siliwangi & Nangor Study Space',
+                category: 'kafe',
+                area: 'jatinangor',
+                address: 'Jl. Kolonel Ahmad Syam No.14, Sayang, Jatinangor',
+                distances: { jatinangor: 1.5, bandung: 25.0 },
+                openHours: '08:00 - 00:00 WIB',
+                priceRange: 'IDR 15k - 32k',
+                wifiSpeed: '100 Mbps (Dedicated WFC)',
+                plugDensity: 'Very Abundant (Every Seat)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 48, occupied: 16 },
+                outdoor: { total: 32, occupied: 10 },
+                otwCount: 2,
+                lastUpdate: 'Just now',
+                recentNote: 'Hidden gem! Quiet, ergonomic chairs, and student-friendly coffee prices.',
+                hourlyTrend: [10, 20, 35, 45, 50, 65, 70, 60, 40]
+            },
+            {
+                id: 'jabarano-jatinangor',
+                name: 'Jabarano Coffee Jatinangor',
+                category: 'kafe',
+                area: 'jatinangor',
+                address: 'Jl. Raya Jatinangor No.150, Cikeruh, Jatinangor',
+                distances: { jatinangor: 0.9, bandung: 24.3 },
+                openHours: '07:00 - 00:00 WIB',
+                priceRange: 'IDR 22k - 52k',
+                wifiSpeed: '100 Mbps (High-Speed WFC)',
+                plugDensity: 'Abundant (Indoor Bar & Wall Tables)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 70, occupied: 46 },
+                outdoor: { total: 55, occupied: 24 },
+                otwCount: 8,
+                lastUpdate: '1 min ago',
+                recentNote: 'Spacious 2-story seating, cool AC indoors and plenty of open-air tables on the terrace.',
+                hourlyTrend: [20, 40, 60, 75, 82, 88, 90, 78, 55]
+            },
+            {
+                id: 'alana-jatinangor',
+                name: 'Alana Coffee & Space Jatinangor',
+                category: 'kafe',
+                area: 'jatinangor',
+                address: 'Jl. Caringin No.18, Sayang, Jatinangor',
+                distances: { jatinangor: 1.3, bandung: 24.9 },
+                openHours: '08:00 - 23:00 WIB',
+                priceRange: 'IDR 18k - 42k',
+                wifiSpeed: '90 Mbps (Stable)',
+                plugDensity: 'Abundant (Study Tables & Booths)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 50, occupied: 21 },
+                outdoor: { total: 40, occupied: 14 },
+                otwCount: 4,
+                lastUpdate: '2 mins ago',
+                recentNote: 'Cozy aesthetic interior with calm playlist, plenty of free tables with power outlets right now.',
+                hourlyTrend: [12, 28, 45, 58, 65, 76, 80, 65, 42]
+            },
+            {
+                id: 'perpus-fh-du',
+                name: 'Unpad Bandung Library & Co-Working',
+                category: 'perpustakaan',
+                area: 'bandung',
+                address: 'Jl. Dipati Ukur No.35, Coblong, Bandung',
+                distances: { jatinangor: 24.5, bandung: 0.2 },
+                openHours: '08:00 - 19:00 WIB',
+                priceRange: 'Free (Students)',
+                wifiSpeed: '150 Mbps (Eduroam)',
+                plugDensity: 'Abundant (Cubicle Desks)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 90, occupied: 31 },
+                outdoor: { total: 25, occupied: 8 },
+                otwCount: 5,
+                lastUpdate: '3 mins ago',
+                recentNote: 'Main reading hall is super quiet and cool, lots of empty individual desks.',
+                hourlyTrend: [15, 40, 60, 70, 65, 50, 35, 20, 10]
+            },
+            {
+                id: 'kuro-koffee',
+                name: 'Kuro Koffee Bandung',
+                category: 'kafe',
+                area: 'bandung',
+                address: 'Jl. Ciumbuleuit No.130, Bandung',
+                distances: { jatinangor: 26.8, bandung: 2.3 },
+                openHours: '07:30 - 22:00 WIB',
+                priceRange: 'IDR 25k - 48k',
+                wifiSpeed: '90 Mbps',
+                plugDensity: 'Abundant (Indoor Bar & Long Tables)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: false,
+                indoor: { total: 42, occupied: 22 },
+                outdoor: { total: 38, occupied: 15 },
+                otwCount: 4,
+                lastUpdate: '5 mins ago',
+                recentNote: 'Calm vibe for focused coding or writing, great coffee.',
+                hourlyTrend: [20, 40, 55, 65, 70, 75, 65, 50, 30]
+            },
+            {
+                id: 'kanoko-coffee',
+                name: 'Kanoko Coffee & Study Lounge',
+                category: 'kafe',
+                area: 'bandung',
+                address: 'Jl. Dago Asri I No.24, Bandung',
+                distances: { jatinangor: 25.4, bandung: 1.4 },
+                openHours: '08:00 - 22:00 WIB',
+                priceRange: 'IDR 25k - 55k',
+                wifiSpeed: '110 Mbps',
+                plugDensity: 'Abundant (1st & 2nd Floor WFC Area)',
+                manyPlugs: true,
+                hasAC: true,
+                mushola: true,
+                indoor: { total: 60, occupied: 54 },
+                outdoor: { total: 35, occupied: 29 },
+                otwCount: 7,
+                lastUpdate: '2 mins ago',
+                recentNote: '2nd floor is full, a few seats left on the front terrace.',
+                hourlyTrend: [25, 50, 75, 85, 90, 92, 85, 70, 45]
+            },
+            {
+                id: 'taman-fisip-du',
+                name: 'Unpad Bandung Campus Corridor & Discussion Space',
+                category: 'kampus',
+                area: 'bandung',
+                address: 'Central Courtyard Area, Unpad Bandung Campus',
+                distances: { jatinangor: 24.5, bandung: 0.1 },
+                openHours: '07:00 - 20:00 WIB',
+                priceRange: 'Free',
+                wifiSpeed: '85 Mbps (Unpad-WiFi)',
+                plugDensity: 'Moderate (Gazebo Area)',
+                manyPlugs: false,
+                hasAC: false,
+                mushola: true,
+                indoor: { total: 20, occupied: 6 },
+                outdoor: { total: 95, occupied: 38 },
+                otwCount: 4,
+                lastUpdate: '4 mins ago',
+                recentNote: 'Shaded outdoor benches with stable Wi-Fi, great for quick group syncs between classes.',
+                hourlyTrend: [20, 45, 70, 78, 70, 50, 30, 15, 5]
+            }
+        ];
+
+        // State Aplikasi
+        let currentUserLocation = 'jatinangor';
+        let currentCategory = 'all';
+        let filters = {
+            onlyAvailable: false,
+            manyPlugs: false,
+            hasAC: false
+        };
+        let autoLiveEnabled = true;
+        let autoLiveInterval = null;
+        let userOtwSpots = new Set();
+
+        // Inisialisasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            populateReportSelect();
+            renderSpots();
+            startAutoLive();
+        });
+
+        // Calculate occupancy metrics for each location
+        function getSpotMetrics(spot) {
+            const totalSeats = spot.indoor.total + spot.outdoor.total;
+            const occupiedSeats = spot.indoor.occupied + spot.outdoor.occupied;
+            const availableSeats = Math.max(0, totalSeats - occupiedSeats);
+            const indoorAvail = Math.max(0, spot.indoor.total - spot.indoor.occupied);
+            const outdoorAvail = Math.max(0, spot.outdoor.total - spot.outdoor.occupied);
+            const occupancyRate = totalSeats > 0 ? Math.round((occupiedSeats / totalSeats) * 100) : 0;
+
+            let status = 'sepi';
+            let statusLabel = 'Quiet • Many Seats';
+            let badgeClass = 'bg-sage-light text-sage-dark border-sage/30';
+            let dotClass = 'bg-sage';
+            let barColor = 'bg-sage';
+
+            if (occupancyRate >= 85 || availableSeats <= 3) {
+                status = 'penuh';
+                statusLabel = 'Full • Almost Gone';
+                badgeClass = 'bg-terracotta-light text-terracotta-dark border-terracotta/30';
+                dotClass = 'bg-terracotta';
+                barColor = 'bg-terracotta';
+            } else if (occupancyRate >= 55) {
+                status = 'sedang';
+                statusLabel = 'Moderate • Seats Left';
+                badgeClass = 'bg-mustard-light text-mustard-dark border-mustard/30';
+                dotClass = 'bg-mustard';
+                barColor = 'bg-mustard';
+            }
+
+            return {
+                totalSeats,
+                occupiedSeats,
+                availableSeats,
+                indoorAvail,
+                outdoorAvail,
+                occupancyRate,
+                status,
+                statusLabel,
+                badgeClass,
+                dotClass,
+                barColor
+            };
+        }
+
+        // Render daftar kartu lokasi
+        function renderSpots() {
+            const grid = document.getElementById('spots-grid');
+            const emptyState = document.getElementById('empty-state');
+            const searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
+            const sortBy = document.getElementById('sort-select').value;
+
+            let filtered = spotsData.filter(spot => {
+                // Filter kategori
+                if (currentCategory !== 'all' && spot.category !== currentCategory) return false;
+
+                // Filter pencarian teks
+                if (searchQuery) {
+                    const matchName = spot.name.toLowerCase().includes(searchQuery);
+                    const matchAddr = spot.address.toLowerCase().includes(searchQuery);
+                    const matchArea = spot.area.toLowerCase().includes(searchQuery);
+                    if (!matchName && !matchAddr && !matchArea) return false;
+                }
+
+                const m = getSpotMetrics(spot);
+                if (filters.onlyAvailable && m.status === 'penuh') return false;
+                if (filters.manyPlugs && !spot.manyPlugs) return false;
+                if (filters.hasAC && (!spot.hasAC || m.indoorAvail === 0)) return false;
+
+                return true;
+            });
+
+            // Pengurutan (Sorting)
+            filtered.sort((a, b) => {
+                const distA = a.distances[currentUserLocation];
+                const distB = b.distances[currentUserLocation];
+                const metA = getSpotMetrics(a);
+                const metB = getSpotMetrics(b);
+
+                if (sortBy === 'distance') return distA - distB;
+                if (sortBy === 'emptiest') return metA.occupancyRate - metB.occupancyRate;
+                if (sortBy === 'seats') return metB.availableSeats - metA.availableSeats;
+                return 0;
+            });
+
+            // Update statistik ringkasan berdasarkan area aktif pengguna
+            updateSummaryKPIs();
+
+            document.getElementById('visible-count').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(spot => {
+                const m = getSpotMetrics(spot);
+                const dist = spot.distances[currentUserLocation];
+                const walkMins = Math.max(2, Math.round(dist * 12));
+                const catBadge = spot.category === 'kafe'
+                    ? '☕ Cafe'
+                    : spot.category === 'perpustakaan'
+                        ? '📚 Library'
+                        : '🎓 Campus Space';
+
+                return `
+                    <article onclick="openDetailModal('${spot.id}')" class="card-hover bg-beige border border-sand rounded-3xl p-5 pt-6 flex flex-col justify-between cursor-pointer relative overflow-hidden group">
+                        <!-- Top Status Color Ribbon -->
+                        <div class="absolute top-0 inset-x-0 h-1.5 ${m.barColor} opacity-90 group-hover:opacity-100 transition-opacity"></div>
+
+                        <!-- Decorative Corner Rings & Subtle Watermark Icon -->
+                        <div class="pointer-events-none absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-skytint/70 border border-latte/15 group-hover:scale-125 transition-transform duration-300" aria-hidden="true"></div>
+                        <div class="pointer-events-none absolute right-3 bottom-11 text-latte/10 text-4xl group-hover:text-latte/20 transition-colors" aria-hidden="true">
+                            <i class="fa-solid ${spot.category === 'kafe' ? 'fa-laptop' : spot.category === 'perpustakaan' ? 'fa-book-open' : 'fa-graduation-cap'}"></i>
+                        </div>
+
+                        <div class="relative z-10">
+                            <!-- Top Row: Category & Live Status -->
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <span class="px-2.5 py-1 rounded-xl bg-skytint text-espresso text-[11px] font-bold">
+                                    ${catBadge}
+                                </span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${m.badgeClass}">
+                                    <span class="w-2 h-2 rounded-full ${m.dotClass}"></span>
+                                    ${m.statusLabel}
+                                </span>
+                            </div>
+
+                            <!-- Title & Distance -->
+                            <h3 class="text-base sm:text-lg font-extrabold text-espresso leading-snug mb-1 line-clamp-1 group-hover:text-latte transition-colors">
+                                ${spot.name}
+                            </h3>
+                            <div class="flex items-center gap-2 text-xs text-mocha mb-4">
+                                <span class="font-bold text-latte flex items-center gap-1">
+                                    <i class="fa-solid fa-location-arrow"></i> ${dist} km
+                                </span>
+                                <span>•</span>
+                                <span>~${walkMins} min walk/ride</span>
+                                <span>•</span>
+                                <span class="truncate">${spot.priceRange}</span>
+                            </div>
+
+                            <!-- Occupancy Progress Bar -->
+                            <div class="bg-oatmeal border border-sand rounded-2xl p-3.5 mb-3.5">
+                                <div class="flex items-baseline justify-between mb-1.5">
+                                    <div>
+                                        <span class="text-2xl font-extrabold text-espresso">${m.availableSeats}</span>
+                                        <span class="text-xs font-semibold text-mocha">free seats out of ${m.totalSeats}</span>
+                                    </div>
+                                    <span class="text-xs font-extrabold text-espresso">${m.occupancyRate}% full</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-sand rounded-full overflow-hidden mb-3">
+                                    <div class="h-full ${m.barColor} rounded-full transition-all duration-500" style="width: ${m.occupancyRate}%"></div>
+                                </div>
+
+                                <!-- Indoor vs Outdoor Split -->
+                                <div class="grid grid-cols-2 gap-2 text-xs">
+                                    <div class="bg-white border border-sand rounded-xl px-2.5 py-2 flex items-center justify-between">
+                                        <span class="text-mocha font-medium flex items-center gap-1">
+                                            <i class="fa-solid fa-snowflake text-sky-500"></i> Indoor
+                                        </span>
+                                        <span class="font-extrabold ${m.indoorAvail > 0 ? 'text-espresso' : 'text-terracotta-dark'}">
+                                            ${spot.indoor.total > 0 ? `${m.indoorAvail} free` : 'N/A'}
+                                        </span>
+                                    </div>
+                                    <div class="bg-white border border-sand rounded-xl px-2.5 py-2 flex items-center justify-between">
+                                        <span class="text-mocha font-medium flex items-center gap-1">
+                                            <i class="fa-solid fa-leaf text-sage"></i> Outdoor
+                                        </span>
+                                        <span class="font-extrabold ${m.outdoorAvail > 0 ? 'text-espresso' : 'text-terracotta-dark'}">
+                                            ${spot.outdoor.total > 0 ? `${m.outdoorAvail} free` : 'N/A'}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Facility Badges -->
+                            <div class="flex flex-wrap gap-1.5 mb-3">
+                                <span class="px-2.5 py-1 rounded-lg bg-oatmeal border border-sand text-[11px] font-semibold text-espresso flex items-center gap-1">
+                                    <i class="fa-solid fa-wifi text-latte"></i> ${spot.wifiSpeed.split(' ')[0]} Mbps
+                                </span>
+                                <span class="px-2.5 py-1 rounded-lg bg-oatmeal border border-sand text-[11px] font-semibold text-espresso flex items-center gap-1">
+                                    <i class="fa-solid fa-plug text-caramel"></i> ${spot.manyPlugs ? 'Many Outlets' : 'Limited Outlets'}
+                                </span>
+                                ${spot.hasAC ? `
+                                <span class="px-2.5 py-1 rounded-lg bg-oatmeal border border-sand text-[11px] font-semibold text-espresso flex items-center gap-1">
+                                    <i class="fa-solid fa-wind text-sky-500"></i> Full AC
+                                </span>` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Card Footer: Live Update & OTW info -->
+                        <div class="pt-3 border-t border-sand flex items-center justify-between text-[11px] text-mocha relative z-10">
+                            <span class="flex items-center gap-1">
+                                <i class="fa-regular fa-clock text-latte"></i> ${spot.lastUpdate}
+                            </span>
+                            <span class="font-bold text-latte">
+                                ${spot.otwCount} people OTW →
+                            </span>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // Update KPI Summary in Hero Banner
+        function updateSummaryKPIs() {
+            let sepi = 0, sedang = 0, penuh = 0;
+            const areaSpots = spotsData.filter(s => s.area === currentUserLocation);
+            areaSpots.forEach(spot => {
+                const m = getSpotMetrics(spot);
+                if (m.status === 'sepi') sepi++;
+                else if (m.status === 'sedang') sedang++;
+                else penuh++;
+            });
+            document.getElementById('stat-sepi').textContent = sepi;
+            document.getElementById('stat-sedang').textContent = sedang;
+            document.getElementById('stat-penuh').textContent = penuh;
+        }
+
+        // Switch User Location (Jatinangor vs Bandung)
+        function changeUserLocation(loc) {
+            currentUserLocation = loc;
+            const areaLabel = document.getElementById('hero-area-label');
+            areaLabel.textContent = loc === 'jatinangor'
+                ? 'Jatinangor'
+                : 'Bandung';
+
+            renderSpots();
+            showToast(`Your location updated to ${loc === 'jatinangor' ? 'Jatinangor' : 'Bandung'}. Distances recalculated!`);
+        }
+
+        // Filter Kategori
+        function setCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = 'cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-latte text-white shadow-sm transition whitespace-nowrap cursor-pointer';
+                } else {
+                    btn.className = 'cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-white text-mocha border border-sand hover:bg-skytint transition whitespace-nowrap cursor-pointer';
+                }
+            });
+            renderSpots();
+        }
+
+        // Toggle Filter Fasilitas
+        function toggleFilter(key) {
+            filters[key] = !filters[key];
+            const btnMap = {
+                onlyAvailable: 'filter-available',
+                manyPlugs: 'filter-plugs',
+                hasAC: 'filter-ac'
+            };
+            const btn = document.getElementById(btnMap[key]);
+            if (filters[key]) {
+                btn.classList.remove('bg-white', 'text-mocha', 'border-sand');
+                btn.classList.add('bg-espresso', 'text-white', 'border-espresso');
+            } else {
+                btn.classList.add('bg-white', 'text-mocha', 'border-sand');
+                btn.classList.remove('bg-espresso', 'text-white', 'border-espresso');
+            }
+            renderSpots();
+        }
+
+        function resetAllFilters() {
+            currentCategory = 'all';
+            filters = { onlyAvailable: false, manyPlugs: false, hasAC: false };
+            document.getElementById('search-input').value = '';
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                btn.classList.add('bg-white', 'text-mocha', 'border-sand');
+                btn.classList.remove('bg-espresso', 'text-white', 'border-espresso');
+            });
+            setCategory('all');
+        }
+
+        // CrowdSense Smart Recommendation Assistant
+        function runAiRecommendation(mode) {
+            const areaSpots = spotsData.filter(s => s.area === currentUserLocation);
+            const pool = areaSpots.length > 0 ? areaSpots : spotsData;
+
+            let bestSpot = null;
+            let reason = '';
+
+            if (mode === 'serius') {
+                bestSpot = [...pool]
+                    .filter(s => s.manyPlugs)
+                    .sort((a, b) => getSpotMetrics(a).occupancyRate - getSpotMetrics(b).occupancyRate)[0] || pool[0];
+                const m = getSpotMetrics(bestSpot);
+                reason = `<strong>${bestSpot.name}</strong> is your best pick! Currently has <strong>${m.availableSeats} free seats</strong> (${m.occupancyRate}% full), equipped with ${bestSpot.plugDensity.toLowerCase()} and ${bestSpot.wifiSpeed} Wi-Fi.`;
+            } else if (mode === 'meeting') {
+                bestSpot = [...pool]
+                    .filter(s => s.hasAC && getSpotMetrics(s).indoorAvail > 0)
+                    .sort((a, b) => getSpotMetrics(b).indoorAvail - getSpotMetrics(a).indoorAvail)[0] || pool[0];
+                const m = getSpotMetrics(bestSpot);
+                reason = `<strong>${bestSpot.name}</strong> has <strong>${m.indoorAvail} air-conditioned Indoor seats</strong> available just ${bestSpot.distances[currentUserLocation]} km away from you.`;
+            } else if (mode === 'hemat') {
+                bestSpot = [...pool]
+                    .filter(s => s.priceRange.toLowerCase().includes('free') || s.category !== 'kafe')
+                    .sort((a, b) => getSpotMetrics(a).occupancyRate - getSpotMetrics(b).occupancyRate)[0] || pool[0];
+                const m = getSpotMetrics(bestSpot);
+                reason = `<strong>${bestSpot.name}</strong> (${bestSpot.priceRange}) is currently conducive with <strong>${m.availableSeats} seats available</strong> and ${bestSpot.wifiSpeed} Wi-Fi.`;
+            }
+
+            const resultBox = document.getElementById('ai-result-box');
+            const resultText = document.getElementById('ai-result-text');
+            const resultBtn = document.getElementById('ai-result-btn');
+
+            resultText.innerHTML = reason;
+            resultBtn.onclick = () => openDetailModal(bestSpot.id);
+            resultBox.classList.remove('hidden');
+        }
+
+        // Detail Modal (Seat Breakdown, Peak Hour Chart, OTW Button)
+        function openDetailModal(spotId) {
+            const spot = spotsData.find(s => s.id === spotId);
+            if (!spot) return;
+
+            const m = getSpotMetrics(spot);
+            const dist = spot.distances[currentUserLocation];
+            const isOtw = userOtwSpots.has(spot.id);
+            const hoursLabels = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '21:00', '22:00'];
+
+            const content = document.getElementById('detail-modal-content');
+            content.innerHTML = `
+                <div class="space-y-5">
+                    <!-- Header -->
+                    <div class="pr-8">
+                        <div class="flex flex-wrap items-center gap-2 mb-2">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold border ${m.badgeClass}">
+                                ${m.statusLabel}
+                            </span>
+                            <span class="text-xs font-semibold text-mocha">
+                                <i class="fa-solid fa-location-dot text-latte"></i> ${dist} km from your location
+                            </span>
+                        </div>
+                        <h2 class="text-2xl font-extrabold text-espresso">${spot.name}</h2>
+                        <p class="text-xs sm:text-sm text-mocha mt-1">${spot.address}</p>
+                    </div>
+
+                    <!-- Live Seat Breakdown Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="bg-white border border-sand rounded-2xl p-4 text-center">
+                            <div class="text-xs font-bold text-mocha mb-1">Total Free Seats</div>
+                            <div class="text-3xl font-extrabold text-latte">${m.availableSeats}</div>
+                            <div class="text-[11px] text-mocha mt-0.5">out of ${m.totalSeats} capacity</div>
+                        </div>
+                        <div class="bg-white border border-sand rounded-2xl p-4 text-center">
+                            <div class="text-xs font-bold text-mocha mb-1">❄️ Indoor (AC)</div>
+                            <div class="text-3xl font-extrabold text-espresso">${spot.indoor.total > 0 ? m.indoorAvail : '-'}</div>
+                            <div class="text-[11px] text-mocha mt-0.5">${spot.indoor.total > 0 ? `out of ${spot.indoor.total} seats` : 'Not available'}</div>
+                        </div>
+                        <div class="bg-white border border-sand rounded-2xl p-4 text-center">
+                            <div class="text-xs font-bold text-mocha mb-1">🌿 Outdoor / Semi</div>
+                            <div class="text-3xl font-extrabold text-espresso">${spot.outdoor.total > 0 ? m.outdoorAvail : '-'}</div>
+                            <div class="text-[11px] text-mocha mt-0.5">${spot.outdoor.total > 0 ? `out of ${spot.outdoor.total} seats` : 'Not available'}</div>
+                        </div>
+                    </div>
+
+                    <!-- Latest Community Note -->
+                    <div class="bg-skytint border border-latte/20 rounded-2xl p-4 flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-xl bg-latte text-white flex items-center justify-center shrink-0 mt-0.5">
+                            <i class="fa-solid fa-comment-dots text-sm"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-espresso">Latest Update (${spot.lastUpdate})</div>
+                            <p class="text-xs sm:text-sm text-mocha mt-0.5 leading-relaxed">"${spot.recentNote}"</p>
+                        </div>
+                    </div>
+
+                    <!-- Facilities Detail Grid -->
+                    <div class="bg-white border border-sand rounded-2xl p-4 space-y-3">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-mocha">Study & WFC Facility Details</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-solid fa-wifi text-latte w-4 text-center"></i>
+                                <span><strong>Wi-Fi:</strong> ${spot.wifiSpeed}</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-solid fa-plug text-caramel w-4 text-center"></i>
+                                <span><strong>Outlets:</strong> ${spot.plugDensity}</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-regular fa-clock text-latte w-4 text-center"></i>
+                                <span><strong>Opening Hours:</strong> ${spot.openHours}</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-solid fa-wallet text-sage w-4 text-center"></i>
+                                <span><strong>Est. Price:</strong> ${spot.priceRange}</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-solid fa-snowflake text-sky-500 w-4 text-center"></i>
+                                <span><strong>Cooling:</strong> ${spot.hasAC ? 'Full Indoor AC' : 'Natural Breeze / Fans'}</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <i class="fa-solid fa-mosque text-espresso w-4 text-center"></i>
+                                <span><strong>Prayer Room:</strong> ${spot.mushola ? 'Available' : 'Not Available'}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hourly Crowd Forecast Chart -->
+                    <div class="bg-white border border-sand rounded-2xl p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-mocha">Daily Crowd Level Forecast</h4>
+                            <span class="text-[11px] text-mocha">Occupancy Rate</span>
+                        </div>
+                        <div class="grid grid-cols-9 gap-1.5 items-end h-28 pt-4">
+                            ${spot.hourlyTrend.map((val, idx) => {
+                                const barBg = val >= 85 ? 'bg-terracotta' : val >= 55 ? 'bg-mustard' : 'bg-latte';
+                                return `
+                                    <div class="flex flex-col items-center gap-1 h-full justify-end">
+                                        <span class="text-[10px] font-bold text-mocha">${val}%</span>
+                                        <div class="w-full max-w-[26px] ${barBg} rounded-t-lg transition-all duration-300" style="height: ${Math.max(12, val)}%"></div>
+                                        <span class="text-[10px] font-semibold text-mocha">${hoursLabels[idx]}</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                        <button onclick="toggleOtw('${spot.id}')" class="flex-1 py-3 px-4 rounded-2xl ${isOtw ? 'bg-sage text-white' : 'bg-latte hover:bg-[#5A4AD1] text-white'} font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-sm">
+                            <i class="fa-solid ${isOtw ? 'fa-check' : 'fa-person-walking-arrow-right'}"></i>
+                            <span>${isOtw ? `You're OTW (${spot.otwCount} heading here)` : `Mark OTW Here (${spot.otwCount} OTW)`}</span>
+                        </button>
+                        <button onclick="closeDetailModal(); openReportModal('${spot.id}')" class="py-3 px-4 rounded-2xl bg-white hover:bg-skytint text-espresso border border-sand font-bold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square text-caramel"></i>
+                            <span>Update Status</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            const modal = document.getElementById('detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Mark OTW Feature
+        function toggleOtw(spotId) {
+            const spot = spotsData.find(s => s.id === spotId);
+            if (!spot) return;
+
+            if (userOtwSpots.has(spotId)) {
+                userOtwSpots.delete(spotId);
+                spot.otwCount = Math.max(0, spot.otwCount - 1);
+                showToast(`OTW status to ${spot.name} canceled.`);
+            } else {
+                userOtwSpots.add(spotId);
+                spot.otwCount += 1;
+                showToast(`Awesome! You're marked as OTW to ${spot.name}.`);
+            }
+
+            renderSpots();
+            openDetailModal(spotId);
+        }
+
+        // Modal Laporan Komunitas (Crowd-Sourced Check-in)
+        function populateReportSelect() {
+            const select = document.getElementById('report-spot-select');
+            select.innerHTML = spotsData.map(spot => `
+                <option value="${spot.id}">${spot.name} (${spot.area === 'jatinangor' ? 'Jatinangor' : 'Bandung'})</option>
+            `).join('');
+        }
+
+        function openReportModal(preselectId = null) {
+            if (preselectId) {
+                document.getElementById('report-spot-select').value = preselectId;
+            }
+            const modal = document.getElementById('report-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeReportModal() {
+            const modal = document.getElementById('report-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitCrowdReport(event) {
+            event.preventDefault();
+            const spotId = document.getElementById('report-spot-select').value;
+            const area = document.querySelector('input[name="report-area"]:checked').value;
+            const status = document.querySelector('input[name="report-status"]:checked').value;
+            const note = document.getElementById('report-note').value.trim();
+
+            const spot = spotsData.find(s => s.id === spotId);
+            if (!spot) return;
+
+            // Sesuaikan persentase keterisian berdasarkan laporan pengguna
+            const ratio = status === 'sepi' ? 0.30 : status === 'sedang' ? 0.68 : 0.94;
+
+            if (spot.indoor.total > 0) {
+                spot.indoor.occupied = Math.round(spot.indoor.total * (area === 'indoor' ? ratio : Math.min(0.95, ratio * 0.9)));
+            }
+            if (spot.outdoor.total > 0) {
+                spot.outdoor.occupied = Math.round(spot.outdoor.total * (area === 'outdoor' ? ratio : Math.min(0.95, ratio * 0.9)));
+            }
+
+            spot.lastUpdate = 'Just now (Student Report)';
+            if (note) {
+                spot.recentNote = note;
+            } else {
+                const statusDesc = status === 'sepi' ? 'still quite spacious with plenty of seats' : status === 'sedang' ? 'moderately busy with seats still available' : 'nearly full';
+                spot.recentNote = `Latest update in ${area.toUpperCase()} area: currently ${statusDesc}.`;
+            }
+
+            document.getElementById('report-form').reset();
+            closeReportModal();
+            renderSpots();
+            showToast(`Thank you! Seat availability at ${spot.name} has been updated.`);
+        }
+
+        // Suggest a Spot / Partner Request Modal Logic
+        function openSuggestModal() {
+            const modal = document.getElementById('suggest-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSuggestModal() {
+            const modal = document.getElementById('suggest-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitSpotSuggestion(event) {
+            event.preventDefault();
+            const venueName = document.getElementById('suggest-name').value.trim();
+            const area = document.getElementById('suggest-area').value;
+            const role = document.getElementById('suggest-role').value;
+
+            document.getElementById('suggest-form').reset();
+            closeSuggestModal();
+            showToast(`Request for "${venueName}" (${area}) submitted as ${role}. Pending admin verification & partnership review!`);
+        }
+
+        // Real-Time Sensor Simulation (Auto-Live)
+        function simulateLiveTick(manual = false) {
+            // Randomly pick 2 spots to update seat occupancy
+            const shuffled = [...spotsData].sort(() => 0.5 - Math.random()).slice(0, 2);
+
+            shuffled.forEach(spot => {
+                if (spot.indoor.total > 0) {
+                    const deltaIn = Math.floor(Math.random() * 5) - 2; // -2 to +2 people
+                    spot.indoor.occupied = Math.max(2, Math.min(spot.indoor.total, spot.indoor.occupied + deltaIn));
+                }
+                if (spot.outdoor.total > 0) {
+                    const deltaOut = Math.floor(Math.random() * 5) - 2;
+                    spot.outdoor.occupied = Math.max(2, Math.min(spot.outdoor.total, spot.outdoor.occupied + deltaOut));
+                }
+                spot.lastUpdate = 'Just now (Live Sensor)';
+            });
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('last-sync-text').textContent = `Last synced: ${timeStr} WIB`;
+
+            renderSpots();
+            if (manual) {
+                showToast('Occupancy sensor data refreshed!');
+            }
+        }
+
+        function startAutoLive() {
+            if (autoLiveInterval) clearInterval(autoLiveInterval);
+            autoLiveInterval = setInterval(() => {
+                if (autoLiveEnabled) {
+                    simulateLiveTick(false);
+                }
+            }, 9000);
+        }
+
+        function toggleAutoLive() {
+            autoLiveEnabled = !autoLiveEnabled;
+            const btn = document.getElementById('auto-live-toggle');
+            const label = document.getElementById('auto-live-label');
+
+            if (autoLiveEnabled) {
+                btn.className = 'px-3 py-1.5 rounded-xl bg-sage-light text-sage-dark border border-sage/30 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer';
+                label.textContent = 'Auto-Live: ON';
+                showToast('Auto-Live sensor simulation enabled.');
+            } else {
+                btn.className = 'px-3 py-1.5 rounded-xl bg-oatmeal text-mocha border border-sand text-xs font-bold flex items-center gap-1.5 transition cursor-pointer';
+                label.textContent = 'Auto-Live: OFF';
+                showToast('Auto-Live sensor simulation paused.');
+            }
+        }
+
+        // Custom Toast Notification (Pengganti alert())
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'pointer-events-auto bg-espresso text-white px-4 py-3 rounded-2xl shadow-xl border border-latte/40 text-xs sm:text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0';
+            toast.innerHTML = `
+                <i class="fa-solid fa-circle-check text-sage shrink-0"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Tutup modal saat klik area backdrop luar
+        window.addEventListener('click', (e) => {
+            const detailModal = document.getElementById('detail-modal');
+            const reportModal = document.getElementById('report-modal');
+            const suggestModal = document.getElementById('suggest-modal');
+            if (e.target === detailModal) closeDetailModal();
+            if (e.target === reportModal) closeReportModal();
+            if (e.target === suggestModal) closeSuggestModal();
+        });
+    </script>
+</body>
+</html>
